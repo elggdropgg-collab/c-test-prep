@@ -3,198 +3,67 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Подготовка к тесту: С, матрицы и файлы</title>
+  <title>Тренажёр по C: матрицы и файлы</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <header>
-    <h1>Подготовка к тесту по C</h1>
-    <p>Динамическая матрица, файлы, указатели — база для теста</p>
+    <h1>🖥️ Тренажёр по C</h1>
+    <p>Динамическая матрица + файлы: от первой программы до решения задачи</p>
   </header>
 
-  <nav>
-    <a href="#theory">Теория</a>
-    <a href="#code">Код</a>
-    <a href="#quiz">Тест</a>
-    <a href="#checklist">Чек-лист</a>
-  </nav>
+  <div class="layout">
 
-  <main>
+    <!-- Боковое меню шагов -->
+    <aside>
+      <h2>Шаги курса</h2>
+      <ol id="step-list"></ol>
+      <div id="diploma" class="hidden">
+        🎓 Экзамен сдан!<br>Обе задачи решены.
+      </div>
+    </aside>
 
-    <!-- ============ ТЕОРИЯ ============ -->
-    <section id="theory">
-      <h2>1. Чтение матрицы из файла</h2>
-      <p>Первая строка файла — размеры матрицы (строки и столбцы),
-         дальше идут сами элементы.</p>
-      <ul>
-        <li><code>fopen()</code> открывает файл, возвращает <code>NULL</code>, если файла нет.</li>
-        <li><code>fscanf()</code> возвращает <b>число прочитанных элементов</b>, а не флаг успеха.</li>
-        <li>Каждый <code>malloc()</code> и <code>fopen()</code> надо проверять на <code>NULL</code>.</li>
-        <li><code>fclose()</code> вызывается на каждом пути выхода из функции.</li>
-      </ul>
+    <main>
+      <!-- Заголовок и теория текущего шага -->
+      <section id="step-section">
+        <h2 id="step-title"></h2>
+        <div id="step-theory"></div>
+      </section>
 
-      <h2>2. Динамическая матрица</h2>
-      <p>Правильная схема — массив указателей на строки:</p>
-      <pre><code>int **a = malloc(rows * sizeof(int *));
-for (int i = 0; i &lt; rows; i++)
-    a[i] = malloc(cols * sizeof(int));</code></pre>
-      <p>Освобождение — в обратном порядке: сначала строки, потом массив указателей:</p>
-      <pre><code>for (int i = 0; i &lt; rows; i++)
-    free(a[i]);
-free(a);</code></pre>
+      <!-- Выбор варианта (только для шага-экзамена) -->
+      <section id="variant-section" class="hidden">
+        <label>Вариант задачи:
+          <select id="variant-select"></select>
+        </label>
+      </section>
 
-      <h2>3. Логика задач (варианты)</h2>
-      <ul>
-        <li><b>Оканчивается на 7:</b> <code>abs(x) % 10 == 7</code> — у отрицательных
-            <code>x % 10</code> даёт отрицательный остаток!</li>
-        <li><b>Чётное:</b> <code>x % 2 == 0</code> — работает и для отрицательных.</li>
-        <li><b>Делится на минимум строки:</b> <code>x % kmin == 0</code>,
-            но <code>kmin</code> может быть 0 — проверка обязательна.</li>
-        <li>Если нужных элементов нет — ничего не печатаем,
-            <code>main</code> возвращает ненулевой код ошибки.</li>
-      </ul>
+      <!-- Редактор кода -->
+      <section id="editor-section">
+        <div id="file-tabs"></div>
+        <textarea id="editor" spellcheck="false"></textarea>
+        <div id="editor-bar">
+          <button id="reset-btn">↺ Сбросить код</button>
+          <span class="muted">Код сохраняется автоматически. Компиляция — в терминале ниже.</span>
+        </div>
+      </section>
 
-      <h2>4. Аргументы командной строки</h2>
-      <pre><code>int main(int argc, char *argv[]) {
-    if (argc != 2) return 1;   // app.exe FILE_NAME
-    // имя файла: argv[1]
-}</code></pre>
-    </section>
-
-    <!-- ============ КОД ============ -->
-    <section id="code">
-      <h2>Типовое решение целиком</h2>
-      <p>Многофайловый проект. Файл <code>matrix.h</code>:</p>
-      <pre><code>#ifndef MATRIX_H
-#define MATRIX_H
-
-int **read_matrix(const char *filename, int *rows, int *cols);
-void free_matrix(int **a, int rows);
-
-#endif</code></pre>
-
-      <p>Файл <code>matrix.c</code>:</p>
-      <pre><code>#include &lt;stdio.h&gt;
-#include &lt;stdlib.h&gt;
-#include "matrix.h"
-
-int **read_matrix(const char *filename, int *rows, int *cols) {
-    FILE *f = fopen(filename, "r");
-    if (f == NULL) return NULL;
-
-    if (fscanf(f, "%d %d", rows, cols) != 2) {
-        fclose(f);
-        return NULL;
-    }
-
-    int **a = malloc(*rows * sizeof(int *));
-    if (a == NULL) { fclose(f); return NULL; }
-
-    for (int i = 0; i &lt; *rows; i++) {
-        a[i] = malloc(*cols * sizeof(int));
-        if (a[i] == NULL) {
-            for (int j = 0; j &lt; i; j++) free(a[j]);
-            free(a);
-            fclose(f);
-            return NULL;
-        }
-        for (int j = 0; j &lt; *cols; j++) {
-            if (fscanf(f, "%d", &amp;a[i][j]) != 1) {
-                for (int k = 0; k &lt;= i; k++) free(a[k]);
-                free(a);
-                fclose(f);
-                return NULL;
-            }
-        }
-    }
-    fclose(f);
-    return a;
-}
-
-void free_matrix(int **a, int rows) {
-    for (int i = 0; i &lt; rows; i++) free(a[i]);
-    free(a);
-}</code></pre>
-
-      <p>Файл <code>main.c</code> (условие варианта 1 — элементы,
-         оканчивающиеся на 7, перед минимумом строки):</p>
-      <pre><code>#include &lt;stdio.h&gt;
-#include &lt;stdlib.h&gt;
-#include &lt;math.h&gt;
-#include "matrix.h"
-
-int main(int argc, char *argv[]) {
-    if (argc != 2) return 1;
-
-    int rows, cols;
-    int **a = read_matrix(argv[1], &amp;rows, &amp;cols);
-    if (a == NULL) return 1;
-
-    int count = 0;
-    for (int i = 0; i &lt; rows; i++) {
-        int kmin = 0;
-        for (int j = 0; j &lt; cols; j++)
-            if (a[i][j] &lt; a[i][kmin]) kmin = j;
-        for (int j = 0; j &lt; kmin; j++)
-            if (abs(a[i][j]) % 10 == 7) count++;
-    }
-
-    if (count == 0) {              // пустой результат
-        free_matrix(a, rows);
-        return 1;                  // код ошибки
-    }
-
-    int *out = malloc(count * sizeof(int));
-    if (out == NULL) { free_matrix(a, rows); return 1; }
-
-    int n = 0;
-    for (int i = 0; i &lt; rows; i++) {
-        int kmin = 0;
-        for (int j = 0; j &lt; cols; j++)
-            if (a[i][j] &lt; a[i][kmin]) kmin = j;
-        for (int j = 0; j &lt; kmin; j++)
-            if (abs(a[i][j]) % 10 == 7) out[n++] = a[i][j];
-    }
-
-    for (int i = 0; i &lt; n; i++)
-        printf("%d ", out[i]);
-    printf("\n");
-
-    free(out);
-    free_matrix(a, rows);
-    return 0;
-}</code></pre>
-    </section>
-
-    <!-- ============ ТЕСТ ============ -->
-    <section id="quiz">
-      <h2>Тренировочный тест</h2>
-      <div id="quiz-box"></div>
-      <p id="quiz-result"></p>
-      <button id="check-btn">Проверить ответы</button>
-    </section>
-
-    <!-- ============ ЧЕК-ЛИСТ ============ -->
-    <section id="checklist">
-      <h2>Чек-лист перед тестом</h2>
-      <ul id="check-list">
-        <li><label><input type="checkbox"> Проверка результата каждого <code>fopen</code>, <code>malloc</code>, <code>fscanf</code></label></li>
-        <li><label><input type="checkbox"> <code>fclose</code> на всех путях, очистка при ошибке чтения</label></li>
-        <li><label><input type="checkbox"> Освобождение памяти в обратном порядке: строки → указатели</label></li>
-        <li><label><input type="checkbox"> Знак остатка <code>%</code> у отрицательных чисел</label></li>
-        <li><label><input type="checkbox"> Деление на ноль (минимум строки может быть 0)</label></li>
-        <li><label><input type="checkbox"> Пустой результат → ничего не печатаем, <code>main</code> возвращает 1</label></li>
-        <li><label><input type="checkbox"> Проверка <code>argc</code> и <code>argv[1]</code></label></li>
-      </ul>
-    </section>
-
-  </main>
+      <!-- Эмулятор терминала -->
+      <section id="terminal-section">
+        <div id="terminal"></div>
+        <div class="term-line">
+          <span class="prompt">student@pc:~$</span>
+          <input id="term-input" autocomplete="off" spellcheck="false">
+        </div>
+      </section>
+    </main>
+  </div>
 
   <footer>
-    <p>Учебный сайт для подготовки к тесту. C, динамические массивы, файлы.</p>
+    <p>Учебный тренажёр. Компиляция и запуск — через бесплатный публичный API Wandbox (gcc).</p>
   </footer>
 
-  <script src="script.js"></script>
+  <script src="steps.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
