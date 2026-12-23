@@ -23,6 +23,8 @@ var termInputEl = document.getElementById("term-input");
 var variantSectionEl = document.getElementById("variant-section");
 var variantSelectEl = document.getElementById("variant-select");
 var diplomaEl = document.getElementById("diploma");
+var progressTextEl = document.getElementById("progress-text");
+var progressFillEl = document.getElementById("progress-fill");
 
 // ---------- утилиты ----------
 
@@ -66,6 +68,22 @@ function loadProgress() {
   }
 }
 
+// ---------- сохранение кода по шагам (переживает перезагрузку страницы) ----------
+
+function loadCodeStore() {
+  try {
+    return JSON.parse(localStorage.getItem("cprep-code") || "{}") || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveCode() {
+  var store = loadCodeStore();
+  store[currentStep().id] = { files: state.files };
+  localStorage.setItem("cprep-code", JSON.stringify(store));
+}
+
 // ---------- сайдбар с шагами ----------
 
 function renderSidebar() {
@@ -91,6 +109,18 @@ function renderSidebar() {
 
   var examDone = state.done["exam-0"] && state.done["exam-1"];
   diplomaEl.classList.toggle("hidden", !examDone);
+
+  // полоса прогресса: экзамен засчитывается только когда решены оба варианта
+  var doneCount = 0;
+  STEPS.forEach(function (step) {
+    if (step.id === "exam") {
+      if (examDone) doneCount++;
+    } else if (state.done[step.id]) {
+      doneCount++;
+    }
+  });
+  progressTextEl.textContent = doneCount + " / " + STEPS.length;
+  progressFillEl.style.width = Math.round(doneCount / STEPS.length * 100) + "%";
 }
 
 // ---------- загрузка шага ----------
@@ -99,9 +129,17 @@ function loadStep(i) {
   state.stepIndex = i;
   var step = currentStep();
 
-  // свежая копия файлов шага
+  // код этого шага: сохраняемый текст ученика, иначе стартовый
+  var saved = loadCodeStore()[step.id];
   state.files = {};
-  for (var name in step.files) state.files[name] = step.files[name];
+  if (saved && saved.files && typeof saved.files === "object") {
+    for (var sName in saved.files) {
+      state.files[sName] = saved.files[sName];
+    }
+  }
+  if (Object.keys(state.files).length === 0) {
+    for (var name in step.files) state.files[name] = step.files[name];
+  }
   state.activeFile = Object.keys(state.files)[0];
 
   stepTitleEl.textContent = step.title;
@@ -149,6 +187,7 @@ function renderTabs() {
       state.activeFile = name;
       renderTabs();
       renderEditor();
+      saveCode();
     };
     tabsEl.appendChild(tab);
   });
@@ -161,6 +200,24 @@ function renderEditor() {
 // сохранение по мере печати (state.files хранит актуальный текст)
 editorEl.addEventListener("input", function () {
   state.files[state.activeFile] = editorEl.value;
+  saveCode();
+});
+
+// горячие клавиши редактора: Tab — отступ, Ctrl+Enter — запуск программы
+editorEl.addEventListener("keydown", function (e) {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    var start = editorEl.selectionStart;
+    var end = editorEl.selectionEnd;
+    var v = editorEl.value;
+    editorEl.value = v.slice(0, start) + "    " + v.slice(end);
+    editorEl.selectionStart = editorEl.selectionEnd = start + 4;
+    state.files[state.activeFile] = editorEl.value;
+    saveCode();
+  } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    runAndShow(true, false);
+  }
 });
 
 document.getElementById("reset-btn").onclick = function () {
@@ -168,6 +225,9 @@ document.getElementById("reset-btn").onclick = function () {
   if (!confirm("Сбросить все файлы к стартовому коду шага?")) return;
   state.files = {};
   for (var name in step.files) state.files[name] = step.files[name];
+  var store = loadCodeStore();
+  delete store[step.id];
+  localStorage.setItem("cprep-code", JSON.stringify(store));
   renderTabs();
   renderEditor();
   printLine("Файлы сброшены к стартовому коду.", "sys");
@@ -274,7 +334,11 @@ var COMMANDS = {
       "  ./app           — запустить собранную программу\n" +
       "  check           — собрать, запустить и отправить ответ чекеру\n" +
       "  hint            — подсказка к заданию шага\n" +
-      "  clear           — очистить экран терминала",
+      "  clear           — очистить экран терминала\n" +
+      "\n" +
+      "Горячие клавиши в редакторе:\n" +
+      "  Tab             — отступ (4 пробела)\n" +
+      "  Ctrl+Enter      — собрать и запустить программу",
       "sys");
   },
 
@@ -305,6 +369,7 @@ var COMMANDS = {
     if (state.files[name] === undefined) {
       // создаём новый файл (для шага с многофайловым проектом)
       state.files[name] = "";
+      saveCode();
       printLine("Создан новый файл: " + name, "sys");
     }
     state.files[state.activeFile] = editorEl.value;
@@ -336,6 +401,7 @@ async function runAndShow(runProgram, doCheck) {
 
   // сохраняем текст из редактора
   state.files[state.activeFile] = editorEl.value;
+  saveCode();
 
   state.busy = true;
   termInputEl.disabled = true;
