@@ -32,7 +32,7 @@ function currentStep() {
   return STEPS[state.stepIndex];
 }
 
-// Данные и ожидаемый ответ с учётом выбранного варианта (шаг 8)
+// Данные и ожидаемый ответ с учётом выбранного варианта (шаг-экзамен)
 function currentData() {
   var step = currentStep();
   if (step.variants) return step.variants[state.variant].data;
@@ -52,6 +52,70 @@ function normalize(s) {
 
 function escapeHtml(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// ---------- подсветка синтаксиса C в теории ----------
+
+// Ключевые слова (NULL и служебные имена тоже считаем ключевыми по контракту)
+var C_KEYWORDS = {
+  "int": true, "char": true, "float": true, "double": true, "void": true,
+  "if": true, "else": true, "for": true, "while": true, "do": true,
+  "return": true, "break": true, "continue": true, "switch": true, "case": true,
+  "default": true, "struct": true, "sizeof": true, "const": true, "static": true,
+  "unsigned": true, "long": true, "short": true, "include": true, "define": true,
+  "NULL": true, "printf": true, "scanf": true, "malloc": true, "calloc": true,
+  "realloc": true, "free": true, "fopen": true, "fclose": true, "fread": true,
+  "fwrite": true, "fputs": true, "fscanf": true, "fprintf": true
+};
+
+// Мастер-регулярка токенизатора. Приоритет альтернатив важен:
+// 1) комментарии // и /* */, 2) строки и символы, 3) директивы #...,
+// 4) числа, 5) идентификаторы. Флаг m нужен для ^ в директивах.
+var C_TOKEN_RE = new RegExp(
+  "(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)" +
+  "|(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')" +
+  "|(^[\\t ]*#[^\\n]*)" +
+  "|(\\b\\d+(?:\\.\\d+)?\\b)" +
+  "|([A-Za-z_][A-Za-z0-9_]*)",
+  "gm"
+);
+
+// Размечает C-код внутри <pre>(<code>) в root: токены -> span с классами
+// tok-cm / tok-str / tok-pre / tok-num / tok-kw / tok-fn.
+// Guard обязателен: в smoke-тестах DOM — заглушка без querySelectorAll.
+function highlightTheory(root) {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  var pres = root.querySelectorAll("pre code");
+  if (!pres || pres.length === 0) pres = root.querySelectorAll("pre");
+  for (var i = 0; i < pres.length; i++) {
+    var el = pres[i];
+    var src = el.textContent || "";
+    var out = "";
+    var last = 0;
+    C_TOKEN_RE.lastIndex = 0;
+    var m;
+    while ((m = C_TOKEN_RE.exec(src)) !== null) {
+      if (m[0].length === 0) { C_TOKEN_RE.lastIndex++; continue; } // защита от зацикливания
+      if (m.index > last) out += escapeHtml(src.slice(last, m.index));
+      var tok = m[0];
+      var cls = null;
+      if (m[1]) cls = "tok-cm";
+      else if (m[2]) cls = "tok-str";
+      else if (m[3]) cls = "tok-pre";
+      else if (m[4]) cls = "tok-num";
+      else if (m[5]) {
+        if (C_KEYWORDS[tok]) {
+          cls = "tok-kw";
+        } else if (/^\s*\(/.test(src.slice(m.index + tok.length))) {
+          cls = "tok-fn"; // идентификатор перед ( — вызов функции
+        }
+      }
+      out += cls ? '<span class="' + cls + '">' + escapeHtml(tok) + "</span>" : escapeHtml(tok);
+      last = m.index + tok.length;
+    }
+    if (last < src.length) out += escapeHtml(src.slice(last));
+    el.innerHTML = out;
+  }
 }
 
 // ---------- сохранение прогресса ----------
@@ -94,14 +158,25 @@ function renderSidebar() {
     btn.className = "step-btn";
     if (i === state.stepIndex) btn.classList.add("active");
 
-    var mark = "";
+    // бейдж: номер шага из заголовка «Шаг N. ...», для экзамена — эмодзи
+    var mNum = /^Шаг\s+(\d+)\.\s*/.exec(step.title);
+    var cleanName = step.title.replace(/^Шаг\s+\d+\.\s*/, "");
+    var examPassed = state.done["exam-0"] && state.done["exam-1"];
+    var badgeText, isDone;
     if (step.id === "exam") {
       // экзамен сдан, когда засчитаны оба варианта
-      mark = (state.done["exam-0"] && state.done["exam-1"]) ? "✅" : "🎓";
+      badgeText = examPassed ? "✅" : "🎓";
+      isDone = !!examPassed;
+    } else if (mNum) {
+      badgeText = mNum[1];
+      isDone = !!state.done[step.id];
     } else {
-      mark = state.done[step.id] ? "✅" : "⬜";
+      badgeText = "•";
+      isDone = !!state.done[step.id];
     }
-    btn.textContent = mark + " " + step.title;
+    btn.innerHTML =
+      '<span class="step-badge' + (isDone ? " done" : "") + '">' + badgeText + "</span>" +
+      '<span class="step-name">' + escapeHtml(cleanName) + "</span>";
     btn.onclick = function () { loadStep(i); };
     li.appendChild(btn);
     stepListEl.appendChild(li);
@@ -144,6 +219,7 @@ function loadStep(i) {
 
   stepTitleEl.textContent = step.title;
   stepTheoryEl.innerHTML = step.theory;
+  highlightTheory(stepTheoryEl);
 
   // выпадающий список вариантов (только у экзамена)
   if (step.variants) {
@@ -468,7 +544,7 @@ function finish(ranProgram, doCheck, compiledOk, result) {
 
   var step = currentStep();
 
-  // проверка обязательных элементов решения (для шагов 4–7)
+  // проверка обязательных элементов решения (поля require / requireFiles у шага)
   var code = buildCode();
   if (step.requireFiles) {
     var missing = step.requireFiles.filter(function (f) {

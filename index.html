@@ -3,14 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Тренажёр по C: матрицы и файлы</title>
+  <title>Тренажёр по C: массивы, списки, матрицы</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <header>
     <h1>🖥️ Тренажёр по C</h1>
-    <p>Динамическая матрица + файлы: от первой программы до задач расчётно-графической части</p>
+    <p>Курс «от массивов и списков до динамических матриц и подготовки к РК» — с эмулятором ПК и компиляцией gcc прямо в браузере</p>
+    <span class="badge">17 шагов</span>
+    <span class="badge">gcc · Wandbox</span>
+    <span class="badge">варианты 1 и 4</span>
   </header>
 
   <div class="layout">
@@ -19,7 +22,7 @@
     <aside>
       <h2>Шаги курса</h2>
       <div id="progress-wrap">
-        <div id="progress-label">Прогресс: <span id="progress-text">0 / 11</span></div>
+        <div id="progress-label">Прогресс: <span id="progress-text">0 / 17</span></div>
         <div id="progress-track"><div id="progress-fill"></div></div>
       </div>
       <ol id="step-list"></ol>
@@ -35,7 +38,7 @@
         <div id="step-theory"></div>
       </section>
 
-      <!-- Выбор варианта (только для шага-экзамена) -->
+      <!-- Выбор варианта (только для шагов с вариантами) -->
       <section id="variant-section" class="hidden">
         <label>Вариант задачи:
           <select id="variant-select"></select>
@@ -54,6 +57,12 @@
 
       <!-- Эмулятор терминала -->
       <section id="terminal-section">
+        <div class="term-head">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="term-title">Эмулятор ПК</span>
+        </div>
         <div id="terminal"></div>
         <div class="term-line">
           <span class="prompt">student@pc:~$</span>
@@ -64,7 +73,7 @@
   </div>
 
   <footer>
-    <p>Учебный тренажёр. Компиляция и запуск — через бесплатный публичный API Wandbox (gcc).</p>
+    <p>Учебный тренажёр по C: 17 шагов — от массивов и списков до динамических матриц. Компиляция и запуск — через бесплатный публичный API Wandbox (gcc).</p>
   </footer>
 
   <script src="steps.js"></script>
